@@ -133,7 +133,7 @@ ndk::ScopedAStatus Allocator::allocate(const BufferDescriptorInfoV4& descriptor,
         return ToBinderStatus(AllocationError::UNSUPPORTED);
     }
 
-    native_handle_t* handle;
+    native_handle_t* handle = nullptr;
     int ret = mDriver->allocate(&crosDescriptor, &handle);
     if (ret) {
         return ToBinderStatus(AllocationError::NO_RESOURCES);
