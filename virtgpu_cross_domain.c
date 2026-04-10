@@ -64,6 +64,7 @@ static void cross_domain_release_private(struct driver *drv)
 	pthread_mutex_destroy(&priv->metadata_cache_lock);
 
 	free(priv);
+	drv->priv = NULL;
 }
 
 static void add_combinations(struct driver *drv)
@@ -265,14 +266,16 @@ static int cross_domain_init(struct driver *drv)
 		return ret;
 	}
 
+	/* ring_addr and drv->priv must be set before any goto free_private so that
+	 * cross_domain_release_private always operates on a valid priv state. */
+	priv->ring_addr = MAP_FAILED;
+	drv->priv = priv;
+
 	priv->metadata_cache = drv_array_init(sizeof(struct bo_metadata));
 	if (!priv->metadata_cache) {
 		ret = -ENOMEM;
 		goto free_private;
 	}
-
-	priv->ring_addr = MAP_FAILED;
-	drv->priv = priv;
 
 	args.cap_set_id = CAPSET_CROSS_DOMAIN;
 	args.size = sizeof(struct CrossDomainCapabilities);

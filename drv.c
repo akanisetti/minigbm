@@ -151,6 +151,9 @@ struct driver *drv_create(int fd, uint64_t gpu_grp_type)
 		ret = drv->backend->init(drv);
 		if (ret) {
 			drv_array_destroy(drv->combos);
+			/* Free any priv allocated by backend->init before cleanup. */
+			free(drv->priv);
+			drv->priv = NULL;
 			goto free_mappings;
 		}
 	}
