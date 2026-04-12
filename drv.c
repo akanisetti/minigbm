@@ -169,6 +169,8 @@ free_buffer_table:
 free_buffer_table_lock:
 	pthread_mutex_destroy(&drv->buffer_table_lock);
 free_driver:
+	free(drv->priv);
+	drv->priv = NULL;
 	free(drv);
 	return NULL;
 }
