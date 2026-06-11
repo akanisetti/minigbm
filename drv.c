@@ -460,7 +460,10 @@ struct bo *drv_bo_import(struct driver *drv, struct drv_import_fd_data *data)
 			goto destroy_bo;
 		}
 
-		lseek(data->fds[plane], 0, SEEK_SET);
+		if (lseek(data->fds[plane], 0, SEEK_SET) == (off_t)(-1)) {
+			drv_loge("lseek() failed with %s\n", strerror(errno));
+			goto destroy_bo;
+		}
 		if (plane == bo->meta.num_planes - 1 || data->offsets[plane + 1] == 0)
 			bo->meta.sizes[plane] = seek_end - data->offsets[plane];
 		else

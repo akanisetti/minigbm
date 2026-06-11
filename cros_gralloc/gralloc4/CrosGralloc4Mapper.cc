@@ -510,18 +510,28 @@ Return<void> CrosGralloc4Mapper::get(const cros_gralloc_buffer* crosBuffer,
         status = android::gralloc4::encodeChromaSiting(android::gralloc4::ChromaSiting_None,
                                                        &encodedMetadata);
     } else if (metadataType == android::gralloc4::MetadataType_PlaneLayouts) {
+        if (!crosBuffer) {
+            ALOGE("Failed to get. Invalid buffer.");
+            hidlCb(Error::BAD_BUFFER, encodedMetadata);
+            return Void();
+        }
+
         std::vector<PlaneLayout> planeLayouts;
         getPlaneLayouts(crosBuffer->get_format(), &planeLayouts);
 
         for (size_t plane = 0; plane < planeLayouts.size(); plane++) {
-            PlaneLayout& planeLayout = planeLayouts[plane];
-            planeLayout.offsetInBytes = crosBuffer->get_plane_offset(plane);
-            planeLayout.strideInBytes = crosBuffer->get_plane_stride(plane);
-            planeLayout.totalSizeInBytes = crosBuffer->get_plane_size(plane);
-            planeLayout.widthInSamples =
-                    crosBuffer->get_width() / planeLayout.horizontalSubsampling;
-            planeLayout.heightInSamples =
-                    crosBuffer->get_height() / planeLayout.verticalSubsampling;
+            PlaneLayout* planeLayout = &planeLayouts[plane];
+            if (!planeLayout) {
+            hidlCb(Error::NO_RESOURCES, encodedMetadata);
+            return Void();
+            }
+            planeLayout->offsetInBytes = crosBuffer->get_plane_offset(plane);
+            planeLayout->strideInBytes = crosBuffer->get_plane_stride(plane);
+            planeLayout->totalSizeInBytes = crosBuffer->get_plane_size(plane);
+            planeLayout->widthInSamples =
+                crosBuffer->get_width() / planeLayout->horizontalSubsampling;
+            planeLayout->heightInSamples =
+                crosBuffer->get_height() / planeLayout->verticalSubsampling;
         }
 
         status = android::gralloc4::encodePlaneLayouts(planeLayouts, &encodedMetadata);
@@ -666,6 +676,11 @@ Error CrosGralloc4Mapper::set(cros_gralloc_buffer* crosBuffer, const MetadataTyp
 
 int CrosGralloc4Mapper::getResolvedDrmFormat(PixelFormat pixelFormat, uint64_t bufferUsage,
                                              uint32_t* outDrmFormat) {
+    if (!mDriver) {
+        ALOGE("Failed to getResolvedDrmFormat. Driver is uninitialized.");
+        return -ENODEV;
+    }
+
     uint32_t drmFormat;
     if (convertToDrmFormat(pixelFormat, &drmFormat)) {
         std::string pixelFormatString = getPixelFormatString(pixelFormat);
@@ -790,134 +805,28 @@ Return<void> CrosGralloc4Mapper::listSupportedMetadataTypes(listSupportedMetadat
         return Void();
     }
 
-    supported = hidl_vec<IMapper::MetadataTypeDescription>({
-            {
-                    android::gralloc4::MetadataType_BufferId,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/false,
-            },
-            {
-                    android::gralloc4::MetadataType_Name,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/false,
-            },
-            {
-                    android::gralloc4::MetadataType_Width,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/false,
-            },
-            {
-                    android::gralloc4::MetadataType_Height,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/false,
-            },
-            {
-                    android::gralloc4::MetadataType_LayerCount,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/false,
-            },
-            {
-                    android::gralloc4::MetadataType_PixelFormatRequested,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/false,
-            },
-            {
-                    android::gralloc4::MetadataType_PixelFormatFourCC,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/false,
-            },
-            {
-                    android::gralloc4::MetadataType_PixelFormatModifier,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/false,
-            },
-            {
-                    android::gralloc4::MetadataType_Usage,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/false,
-            },
-            {
-                    android::gralloc4::MetadataType_AllocationSize,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/false,
-            },
-            {
-                    android::gralloc4::MetadataType_ProtectedContent,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/false,
-            },
-            {
-                    android::gralloc4::MetadataType_Compression,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/false,
-            },
-            {
-                    android::gralloc4::MetadataType_Interlaced,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/false,
-            },
-            {
-                    android::gralloc4::MetadataType_ChromaSiting,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/false,
-            },
-            {
-                    android::gralloc4::MetadataType_PlaneLayouts,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/false,
-            },
-            {
-                    android::gralloc4::MetadataType_Crop,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/false,
-            },
-            {
-                    android::gralloc4::MetadataType_Dataspace,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/true,
-            },
-            {
-                    android::gralloc4::MetadataType_BlendMode,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/true,
-            },
-            {
-                    android::gralloc4::MetadataType_Smpte2086,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/true,
-            },
-            {
-                    android::gralloc4::MetadataType_Cta861_3,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/true,
-            },
-            {
-                    android::gralloc4::MetadataType_Smpte2094_40,
-                    "",
-                    /*isGettable=*/true,
-                    /*isSettable=*/false,
-            },
-    });
+        supported.resize(21);
+        supported[0] = {android::gralloc4::MetadataType_BufferId, "", true, false};
+        supported[1] = {android::gralloc4::MetadataType_Name, "", true, false};
+        supported[2] = {android::gralloc4::MetadataType_Width, "", true, false};
+        supported[3] = {android::gralloc4::MetadataType_Height, "", true, false};
+        supported[4] = {android::gralloc4::MetadataType_LayerCount, "", true, false};
+        supported[5] = {android::gralloc4::MetadataType_PixelFormatRequested, "", true, false};
+        supported[6] = {android::gralloc4::MetadataType_PixelFormatFourCC, "", true, false};
+        supported[7] = {android::gralloc4::MetadataType_PixelFormatModifier, "", true, false};
+        supported[8] = {android::gralloc4::MetadataType_Usage, "", true, false};
+        supported[9] = {android::gralloc4::MetadataType_AllocationSize, "", true, false};
+        supported[10] = {android::gralloc4::MetadataType_ProtectedContent, "", true, false};
+        supported[11] = {android::gralloc4::MetadataType_Compression, "", true, false};
+        supported[12] = {android::gralloc4::MetadataType_Interlaced, "", true, false};
+        supported[13] = {android::gralloc4::MetadataType_ChromaSiting, "", true, false};
+        supported[14] = {android::gralloc4::MetadataType_PlaneLayouts, "", true, false};
+        supported[15] = {android::gralloc4::MetadataType_Crop, "", true, false};
+        supported[16] = {android::gralloc4::MetadataType_Dataspace, "", true, true};
+        supported[17] = {android::gralloc4::MetadataType_BlendMode, "", true, true};
+        supported[18] = {android::gralloc4::MetadataType_Smpte2086, "", true, true};
+        supported[19] = {android::gralloc4::MetadataType_Cta861_3, "", true, true};
+        supported[20] = {android::gralloc4::MetadataType_Smpte2094_40, "", true, false};
 
     hidlCb(Error::NONE, supported);
     return Void();

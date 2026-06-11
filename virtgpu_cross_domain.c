@@ -45,6 +45,9 @@ static void cross_domain_release_private(struct driver *drv)
 	struct cross_domain_private *priv = drv->priv;
 	struct drm_gem_close gem_close = { 0 };
 
+	if (!priv)
+		return;
+
 	if (priv->ring_addr != MAP_FAILED)
 		munmap(priv->ring_addr, PAGE_SIZE);
 
@@ -64,6 +67,7 @@ static void cross_domain_release_private(struct driver *drv)
 	pthread_mutex_destroy(&priv->metadata_cache_lock);
 
 	free(priv);
+	drv->priv = NULL;
 }
 
 static void add_combinations(struct driver *drv)
@@ -203,6 +207,9 @@ static int cross_domain_metadata_query(struct driver *drv, struct bo_metadata *m
 			remaining_size -= metadata->offsets[plane];
 		}
 	}
+
+	if (plane == 0)
+		goto out_unlock;
 
 	metadata->sizes[plane - 1] = remaining_size;
 	drv_array_append(priv->metadata_cache, metadata);

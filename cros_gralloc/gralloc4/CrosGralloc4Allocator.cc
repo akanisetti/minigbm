@@ -115,10 +115,17 @@ Error CrosGralloc4Allocator::allocate(const BufferDescriptorInfo& descriptor, ui
 Return<void> CrosGralloc4Allocator::allocate(const hidl_vec<uint8_t>& descriptor, uint32_t count,
                                              allocate_cb hidlCb) {
     hidl_vec<hidl_handle> handles;
+    constexpr uint32_t kMaxAllocationCount = 1024;
 
     if (!mDriver) {
         ALOGE("Failed to allocate. Driver is uninitialized.");
         hidlCb(Error::NO_RESOURCES, 0, handles);
+        return Void();
+    }
+
+    if (count == 0 || count > kMaxAllocationCount) {
+        ALOGE("Failed to allocate. Invalid count: %u.", count);
+        hidlCb(Error::BAD_VALUE, 0, handles);
         return Void();
     }
 

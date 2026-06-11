@@ -73,9 +73,16 @@ void Allocator::releaseBufferAndHandle(native_handle_t* handle) {
 
 ndk::ScopedAStatus Allocator::allocate(const std::vector<uint8_t>& descriptor, int32_t count,
                                        allocator::AllocationResult* outResult) {
+    constexpr int32_t kMaxAllocationCount = 1024;
+
     if (!mDriver) {
         ALOGE("Failed to allocate. Driver is uninitialized.\n");
         return ToBinderStatus(AllocationError::NO_RESOURCES);
+    }
+
+    if (count <= 0 || count > kMaxAllocationCount) {
+        ALOGE("Failed to allocate. Invalid count: %d.\n", count);
+        return ToBinderStatus(AllocationError::BAD_DESCRIPTOR);
     }
 
     BufferDescriptorInfoV4 description;
@@ -140,6 +147,11 @@ ndk::ScopedAStatus Allocator::allocate(const BufferDescriptorInfoV4& descriptor,
     }
 
     cros_gralloc_handle_t crosHandle = cros_gralloc_convert_handle(handle);
+    if (!crosHandle) {
+        ALOGE("Failed to allocate. Invalid gralloc handle.");
+        releaseBufferAndHandle(handle);
+        return ToBinderStatus(AllocationError::NO_RESOURCES);
+    }
 
     auto status = initializeMetadata(crosHandle, crosDescriptor);
     if (!status.isOk()) {
@@ -168,9 +180,16 @@ static BufferDescriptorInfoV4 convertAidlToIMapperV4Descriptor(const BufferDescr
 
 ndk::ScopedAStatus Allocator::allocate2(const BufferDescriptorInfo& descriptor, int32_t count,
                             allocator::AllocationResult* outResult) {
+    constexpr int32_t kMaxAllocationCount = 1024;
+
     if (!mDriver) {
         ALOGE("Failed to allocate. Driver is uninitialized.\n");
         return ToBinderStatus(AllocationError::NO_RESOURCES);
+    }
+
+    if (count <= 0 || count > kMaxAllocationCount) {
+        ALOGE("Failed to allocate. Invalid count: %d.\n", count);
+        return ToBinderStatus(AllocationError::BAD_DESCRIPTOR);
     }
 
     if (!descriptor.additionalOptions.empty()) {

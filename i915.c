@@ -1135,8 +1135,11 @@ static int i915_bo_create_from_metadata(struct bo *bo)
 		ret = drmIoctl(bo->drv->fd, DRM_IOCTL_I915_GEM_SET_TILING, &gem_set_tiling);
 		if (ret) {
 			struct drm_gem_close gem_close = { 0 };
+			int close_ret;
 			gem_close.handle = bo->handles[0].u32;
-			drmIoctl(bo->drv->fd, DRM_IOCTL_GEM_CLOSE, &gem_close);
+			close_ret = drmIoctl(bo->drv->fd, DRM_IOCTL_GEM_CLOSE, &gem_close);
+			if (close_ret)
+				drv_loge("DRM_IOCTL_GEM_CLOSE failed (handle=%x)\n", gem_close.handle);
 
 			drv_loge("DRM_IOCTL_I915_GEM_SET_TILING failed with %d\n", errno);
 			return -errno;

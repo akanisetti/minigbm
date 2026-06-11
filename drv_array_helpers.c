@@ -43,6 +43,9 @@ void *drv_array_append(struct drv_array *array, void *data)
 {
 	void *item;
 
+	if (!array || !data || !array->item_size)
+		return NULL;
+
 	if (array->size >= array->allocations) {
 		void **new_items = NULL;
 		array->allocations *= 2;
@@ -52,6 +55,8 @@ void *drv_array_append(struct drv_array *array, void *data)
 	}
 
 	item = calloc(1, array->item_size);
+	if (!item)
+		return NULL;
 	memcpy(item, data, array->item_size);
 	array->items[array->size] = item;
 	array->size++;

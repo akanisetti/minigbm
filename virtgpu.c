@@ -39,6 +39,7 @@ static int virtgpu_init(struct driver *drv)
 
 	for (uint32_t i = 0; i < ARRAY_SIZE(virtgpu_backends); i++) {
 		const struct backend *backend = virtgpu_backends[i];
+		drv->priv = NULL;
 		ret = backend->init(drv);
 		if (ret)
 			continue;
